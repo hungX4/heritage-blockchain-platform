@@ -7,7 +7,7 @@ export interface HeritageVersion {
   heritageId: string;
   versionNumber: number;
   dataHash: string;
-  txHash?: string;
+  blockchainTxHash?: string;
   blockNumber?: number;
   createdById: string;
 }

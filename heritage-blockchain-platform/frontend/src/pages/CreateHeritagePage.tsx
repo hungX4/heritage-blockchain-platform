@@ -1,7 +1,7 @@
-import { RefreshCw, Database } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { heritageApi } from '../services/heritage.api';
+import { heritageApi } from '../api/heritage.api';
 import { masterDataApi } from '../api/masterData.api';
 import { organizationApi } from '../api/organization.api';
 import type { Heritage, HeritagePayload, HeritageStatus } from '../types/heritage';
@@ -29,8 +29,12 @@ export function CreateHeritage() {
   const loadHeritages = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await heritageApi.list({ status, search });
-      setHeritages(response.data?.data || response.data || []);
+      const response = await heritageApi.getAll({
+        status: status === 'ALL' ? undefined : status,
+        search: search.trim() || undefined,
+        mine: true
+      });
+      setHeritages(response.data || []);
     } catch {
       toast.error('Không thể tải danh sách hồ sơ di sản.');
     } finally {
@@ -38,7 +42,7 @@ export function CreateHeritage() {
     }
   }, [search, status]);
 
-  const loadMasterData = async () => {
+  const loadMasterData = useCallback(async () => {
     try {
       const [catRes, orgRes] = await Promise.all([
         masterDataApi.getHeritageFields(),
@@ -50,27 +54,28 @@ export function CreateHeritage() {
     } catch (err) {
       console.error('Lỗi nạp danh mục dữ liệu:', err);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void loadHeritages();
     void loadMasterData();
-  }, [loadHeritages]);
+  }, [loadHeritages, loadMasterData]);
 
   const handleFormSubmit = async (payload: HeritagePayload) => {
     try {
       if (editingId) {
-        await heritageApi.update(editingId, payload);
+        await heritageApi.update(editingId, payload as Partial<Heritage>);
         toast.success('Đã cập nhật hồ sơ di sản thành công!');
       } else {
-        await heritageApi.create(payload);
+        await heritageApi.create(payload as Partial<Heritage>);
         toast.success('Đã tạo hồ sơ di sản thành công!');
       }
       setEditingId(null);
       setEditingHeritage(null);
       await loadHeritages();
-    } catch {
-      toast.error('Không thể lưu hồ sơ. Hãy kiểm tra lại thông tin.');
+    } catch (error: any) {
+      const msg = error?.response?.data?.message || 'Không thể lưu hồ sơ. Hãy kiểm tra lại thông tin.';
+      toast.error(msg);
     }
   };
 
@@ -95,98 +100,64 @@ export function CreateHeritage() {
   };
 
   const handleSubmitForReview = async (id: string) => {
+    const targetHeritage = heritages.find((item) => item.id === id);
+    if (targetHeritage && !targetHeritage.sourceDocumentCid?.trim()) {
+      toast.error('Hồ sơ chưa có văn bản quyết định đính kèm. Vui lòng cập nhật bổ sung trước khi gửi kiểm duyệt.');
+      return;
+    }
+
     try {
       await heritageApi.submit(id);
       toast.success('Đã gửi hồ sơ sang trạng thái chờ kiểm duyệt!');
       await loadHeritages();
-    } catch {
-      toast.error('Chỉ hồ sơ DRAFT hoặc REJECTED mới có thể gửi kiểm duyệt.');
+    } catch (error: any) {
+      const msg = error?.response?.data?.message || 'Chỉ hồ sơ DRAFT hoặc REJECTED mới có thể gửi kiểm duyệt.';
+      toast.error(msg);
     }
   };
 
   const handleRemove = async (id: string) => {
     if (!window.confirm('Bạn chắc chắn muốn xóa hồ sơ di sản này?')) return;
     try {
-      await heritageApi.remove(id);
+      await heritageApi.delete(id);
       toast.success('Đã xóa hồ sơ di sản thành công.');
       await loadHeritages();
-    } catch {
-      toast.error('Lỗi! Không thể xóa hồ sơ di sản.');
+    } catch (error: any) {
+      const msg = error?.response?.data?.message || 'Lỗi! Không thể xóa hồ sơ di sản.';
+      toast.error(msg);
     }
   };
 
   return (
-    <div className="relative min-h-screen bg-black text-stone-100 p-4 sm:p-6 lg:p-8 font-sans select-none space-y-8 overflow-x-hidden">
+    <div className="min-h-screen w-full bg-white text-stone-900 px-3 sm:px-6 lg:px-10 xl:px-14 py-5 sm:py-8 font-sans select-none overflow-x-hidden">
+      <div className="w-full max-w-[1600px] mx-auto space-y-8 sm:space-y-10">
 
-      {/* ================= BACKGROUND IMAGE (DECOR) ================= */}
-      <div className="absolute inset-0 z-0">
-        <div className="absolute inset-0 bg-black opacity-90" /> {/* Dark overlay */}
-        <div
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-25"
-          style={{
-            backgroundImage: 'url(https://wallpaperaccess.com/full/2165.jpg)',
+        {/* ================= KHỐI FORM KÊ KHAI ================= */}
+        <HeritageForm
+          initialData={editingHeritage}
+          categories={categories}
+          organizations={organizations}
+          onSubmit={handleFormSubmit}
+          onCancel={() => {
+            setEditingId(null);
+            setEditingHeritage(null);
           }}
         />
-        {/* Subtle amber glow blend at the bottom */}
-        <div className="absolute bottom-0 left-0 right-0 h-48 bg-gradient-to-t from-amber-950/20 to-transparent blur-3xl opacity-60" />
+
+        {/* ================= KHỐI DANH SÁCH HỒ SƠ ================= */}
+        <HeritageList
+          heritages={heritages}
+          loading={loading}
+          status={status}
+          search={search}
+          onStatusChange={setStatus}
+          onSearchChange={setSearch}
+          onSearchSubmit={() => void loadHeritages()}
+          onEdit={startEdit}
+          onSubmitForReview={(id) => void handleSubmitForReview(id)}
+          onRemove={(id) => void handleRemove(id)}
+        />
       </div>
-
-      <div className="relative z-10 space-y-8">
-
-        {/* ================= HEADER TIÊU ĐỀ (DARK THEME) ================= */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-stone-800/80 pb-5 pt-20">
-          <div>
-            <h1
-              className="text-2xl sm:text-2xl font-bold text-white tracking-normal"
-              style={{ fontFamily: "'Merriweather', Georgia, serif" }}
-            >
-              Lập & Khai Báo Hồ Sơ Di Sản
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-stone-400">
-              Khởi tạo, chỉnh sửa thông tin di sản văn hóa và gửi kiểm duyệt lên Blockchain.
-            </p>
-          </div>
-
-          <button
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-stone-800 bg-stone-900 px-4 py-2.5 text-xs font-bold text-stone-300 hover:bg-[#A50C1E] hover:border-[#A50C1E] hover:text-white transition-all cursor-pointer shrink-0 shadow-lg"
-            onClick={() => void loadHeritages()}
-          >
-            <RefreshCw size={15} className={loading ? 'animate-spin text-amber-300' : ''} />
-            <span>Tải lại dữ liệu</span>
-          </button>
-        </div>
-
-        {/* ================= KHỐI FORM KÊ KHAI (DARK PANEL) ================= */}
-        <div className="rounded-2xl border border-stone-800/80 bg-stone-900/90 p-5 sm:p-6 shadow-2xl backdrop-blur">
-          <HeritageForm
-            initialData={editingHeritage}
-            categories={categories}
-            organizations={organizations}
-            onSubmit={handleFormSubmit}
-            onCancel={() => {
-              setEditingId(null);
-              setEditingHeritage(null);
-            }}
-          />
-        </div>
-
-        {/* ================= KHỐI DANH SÁCH HỒ SƠ (DARK PANEL) ================= */}
-        <div className="rounded-2xl border border-stone-800/80 bg-stone-900/90 p-5 sm:p-6 shadow-2xl backdrop-blur">
-          <HeritageList
-            heritages={heritages}
-            loading={loading}
-            status={status}
-            search={search}
-            onStatusChange={setStatus}
-            onSearchChange={setSearch}
-            onSearchSubmit={() => void loadHeritages()}
-            onEdit={startEdit}
-            onSubmitForReview={(id) => void handleSubmitForReview(id)}
-            onRemove={(id) => void handleRemove(id)}
-          />
-        </div>
-      </div>
-
     </div>
   );
 }

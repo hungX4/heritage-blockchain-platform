@@ -8,7 +8,7 @@ export class HeritageFieldService {
   // Tìm kiếm & Phân trang Lĩnh vực
   static async getAll(query: { search?: string; page?: number; limit?: number }) {
     const page = Number(query.page) || 1;
-    const limit = Number(query.limit) || 10;
+    const limit = Number(query.limit) || 15;
     const skip = (page - 1) * limit;
 
     // ✂️ Trim khoảng trắng của từ khóa tìm kiếm

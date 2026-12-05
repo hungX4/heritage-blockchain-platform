@@ -3,7 +3,7 @@ import { ApiResponse, Heritage, HeritageStatus } from '../types/heritage';
 
 export const heritageApi = {
   // GET /api/heritages
-  getAll: async (params?: { status?: HeritageStatus; search?: string }): Promise<ApiResponse<Heritage[]>> => {
+  getAll: async (params?: { status?: string; search?: string; mine?: boolean }): Promise<ApiResponse<Heritage[]>> => {
     const response = await axiosClient.get('/heritages', { params });
     return response.data;
   },

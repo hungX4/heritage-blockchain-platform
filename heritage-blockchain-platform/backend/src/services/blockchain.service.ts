@@ -8,6 +8,10 @@ import {
 } from 'ethers';
 
 import HeritageRegistryArtifact from '../blockchain/abi/HeritageRegistry.abi.json' with { type: 'json' };
+import { In } from 'typeorm';
+import { AppDataSource } from '../config/database.js';
+import { BlockchainRecord } from '../models/blockchain-record.model.js';
+import { HeritageVersion } from '../models/heritage-version.model.js';
 
 export class BlockchainService {
   private static provider: JsonRpcProvider;
@@ -128,5 +132,63 @@ export class BlockchainService {
       dataHash,
       timestamp: Number(timestamp),
     };
+  }
+
+  static async listRecords() {
+    const recordRepo = AppDataSource.getRepository(BlockchainRecord);
+    const versionRepo = AppDataSource.getRepository(HeritageVersion);
+
+    const records = await recordRepo.find({
+      order: { createdAt: 'DESC' },
+    });
+
+    if (records.length === 0) {
+      return [];
+    }
+
+    const heritageIds = [...new Set(records.map((r) => r.heritageId))];
+
+    const versions = await versionRepo.find({
+      where: { heritageId: In(heritageIds) },
+      select: ['heritageId', 'version', 'canonicalData'],
+    });
+
+    // Map theo cặp (heritageId_version) và fallback theo heritageId
+    const versionMap = new Map<string, { name: string; heritageCode?: string }>();
+    const fallbackMap = new Map<string, { name: string; heritageCode?: string }>();
+
+    for (const v of versions) {
+      const canonical =
+        typeof v.canonicalData === 'string'
+          ? JSON.parse(v.canonicalData)
+          : v.canonicalData;
+
+      const info = {
+        name: canonical?.heritage?.name || '',
+        heritageCode: canonical?.heritage?.heritageCode || undefined,
+      };
+
+      versionMap.set(`${v.heritageId}_${v.version}`, info);
+      if (!fallbackMap.has(v.heritageId)) {
+        fallbackMap.set(v.heritageId, info);
+      }
+    }
+
+    return records.map((record) => {
+      const heritageInfo =
+        versionMap.get(`${record.heritageId}_${record.version}`) ||
+        fallbackMap.get(record.heritageId);
+
+      return {
+        ...record,
+        heritageName: heritageInfo?.name || null,
+        heritage: heritageInfo?.name
+          ? {
+            name: heritageInfo.name,
+            heritageCode: heritageInfo.heritageCode,
+          }
+          : undefined,
+      };
+    });
   }
 }

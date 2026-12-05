@@ -46,7 +46,7 @@ export function NewsletterSection() {
   };
 
   return (
-    <section className="w-full bg-gradient-to-b from-black via-pink-500/30 to-black text-white font-sans  py-24 px-4 sm:px-6 lg:px-8 select-none">
+    <section className="w-full bg-gradient-to-b from-black to-[#0B0A0A] text-white font-sans  py-24 px-4 sm:px-6 lg:px-8 select-none">
 
       <div className="max-w-4xl mx-auto space-y-10 text-center">
 

@@ -110,192 +110,89 @@ export class VerificationService {
     | VerificationStatus.ABSTAINED;
     notes?: string;
   }) {
-    const {
-      verificationId,
-      expertId,
-      status,
-      notes,
-    } = params;
+    const { verificationId, expertId, status, notes } = params;
 
-    return AppDataSource.transaction(
-      async transactionalEntityManager => {
+    return AppDataSource.transaction(async (transactionalEntityManager) => {
+      const verificationRepo = transactionalEntityManager.getRepository(Verification);
+      const heritageRepo = transactionalEntityManager.getRepository(Heritage);
 
-        const verificationRepo =
-          transactionalEntityManager.getRepository(
-            Verification,
-          );
+      // 1. Tìm verification đúng của expert này
+      const verification = await verificationRepo.findOne({
+        where: {
+          id: verificationId,
+          expertId,
+        },
+      });
 
-        const heritageRepo =
-          transactionalEntityManager.getRepository(
-            Heritage,
-          );
-
-        // ================================
-        // 1. Tìm verification
-        // ================================
-
-        const verification =
-          await verificationRepo.findOne({
-            where: {
-              id: verificationId,
-              expertId,
-            },
-          });
-
-        if (!verification) {
-          throw new Error(
-            'VERIFICATION_NOT_FOUND_OR_UNAUTHORIZED',
-          );
-        }
-
-        // ================================
-        // 2. Check expert đã vote chưa
-        // ================================
-
-        if (
-          verification.status !==
-          VerificationStatus.PENDING
-        ) {
-          throw new Error(
-            'VOTE_ALREADY_SUBMITTED',
-          );
-        }
-
-        // ================================
-        // 3. Lock Heritage
-        // ================================
-
-        const heritage =
-          await heritageRepo
-            .createQueryBuilder(
-              'heritage',
-            )
-            .setLock(
-              'pessimistic_write',
-            )
-            .where(
-              'heritage.id = :heritageId',
-              {
-                heritageId:
-                  verification.heritageId,
-              },
-            )
-            .getOne();
-
-        if (!heritage) {
-          throw new Error(
-            'HERITAGE_NOT_FOUND',
-          );
-        }
-
-        // ================================
-        // 4. Check Heritage đã finalize
-        // ================================
-
-        if (heritage.status === HeritageStatus.VERIFIED || heritage.status === HeritageStatus.REJECTED
-        ) {
-          throw new Error('HERITAGE_ALREADY_FINALIZED');
-        }
-
-        // ================================
-        // 5. Save vote
-        // ================================
-
-        verification.status = status;
-        verification.notes = notes;
-
-        await verificationRepo.save(
-          verification,
+      if (!verification) {
+        console.warn(
+          `[WARN] [SUBMIT_VOTE] Unauthorized or not found | VerificationID: ${verificationId} | ExpertID: ${expertId}`
         );
+        throw new Error('VERIFICATION_NOT_FOUND_OR_UNAUTHORIZED');
+      }
 
-        // ================================
-        // 6. Lấy toàn bộ vote
-        // ================================
+      // 2. Check expert đã vote chưa
+      if (verification.status !== VerificationStatus.PENDING) {
+        console.warn(
+          `[WARN] [SUBMIT_VOTE] Duplicate vote attempt | VerificationID: ${verificationId} | ExpertID: ${expertId} | CurrentStatus: ${verification.status}`
+        );
+        throw new Error('VOTE_ALREADY_SUBMITTED');
+      }
 
-        const allVotes = await verificationRepo.find({
-          where: {
-            heritageId: verification.heritageId,
-          },
-        });
+      // 3. Lock Heritage để tránh race condition khi 2 expert bấm vote cùng lúc
+      const heritage = await heritageRepo
+        .createQueryBuilder('heritage')
+        .setLock('pessimistic_write')
+        .where('heritage.id = :heritageId', {
+          heritageId: verification.heritageId,
+        })
+        .getOne();
 
-        // ================================
-        // 7. Đếm số lượng
-        // ================================
+      if (!heritage) {
+        console.error(
+          `[ERROR] [SUBMIT_VOTE] Heritage not found | HeritageID: ${verification.heritageId} | VerificationID: ${verificationId}`
+        );
+        throw new Error('HERITAGE_NOT_FOUND');
+      }
 
-        const totalAssigned = allVotes.length;
+      // 4. Check Heritage đã finalize hoặc chưa ở trạng thái chờ duyệt
+      if (
+        heritage.status === HeritageStatus.VERIFIED ||
+        heritage.status === HeritageStatus.REJECTED
+      ) {
+        console.warn(
+          `[WARN] [SUBMIT_VOTE] Heritage already finalized | HeritageID: ${heritage.id} | Status: ${heritage.status}`
+        );
+        throw new Error('HERITAGE_ALREADY_FINALIZED');
+      }
 
-        const approvedCount = allVotes.filter(vote => vote.status === VerificationStatus.APPROVED).length;
+      // 5. Lưu phiếu vote của expert
+      verification.status = status;
+      verification.notes = notes?.trim() || undefined;
+      await verificationRepo.save(verification);
 
-        const rejectedCount =
-          allVotes.filter(
-            vote =>
-              vote.status ===
-              VerificationStatus.REJECTED,
-          ).length;
+      console.info(
+        `[INFO] [SUBMIT_VOTE] Vote recorded | HeritageID: ${heritage.id} | VerificationID: ${verification.id} | ExpertID: ${expertId} | Vote: ${status}`
+      );
 
-        const abstainedCount =
-          allVotes.filter(
-            vote =>
-              vote.status ===
-              VerificationStatus.ABSTAINED,
-          ).length;
+      // 6. Lấy toàn bộ phiếu của hồ sơ này
+      const allVotes = await verificationRepo.find({
+        where: {
+          heritageId: verification.heritageId,
+        },
+      });
 
-        const completedCount = approvedCount + rejectedCount + abstainedCount;
+      const totalAssigned = allVotes.length;
+      const approvedCount = allVotes.filter((v) => v.status === VerificationStatus.APPROVED).length;
+      const rejectedCount = allVotes.filter((v) => v.status === VerificationStatus.REJECTED).length;
+      const abstainedCount = allVotes.filter((v) => v.status === VerificationStatus.ABSTAINED).length;
+      const completedCount = approvedCount + rejectedCount + abstainedCount;
 
-        // ================================
-        // 8. Chưa đủ expert hoàn thành
-        // ================================
-
-        if (
-          completedCount < totalAssigned
-        ) {
-          return {
-            currentApproved: approvedCount,
-            currentRejected: rejectedCount,
-            currentAbstained: abstainedCount,
-            totalAssigned,
-            completedCount,
-            heritageStatus: heritage.status,
-            isFinalized: false,
-          };
-        }
-
-        // ================================
-        // 9. Tất cả expert đã vote
-        // ================================
-
-        let finalResult:
-          | HeritageStatus.VERIFIED
-          | HeritageStatus.REJECTED;
-
-        // Có ABSTAINED
-        if (abstainedCount > 0) {
-
-          // APPROVED nhiều hơn REJECTED
-          if (approvedCount > rejectedCount) {
-            finalResult = HeritageStatus.VERIFIED;
-          } else {
-            finalResult = HeritageStatus.REJECTED;
-          }
-
-        } else {
-
-          // Không có ABSTAINED
-          // Cần đồng thuận mạnh hơn
-          if (approvedCount > rejectedCount + 1) {
-            finalResult = HeritageStatus.VERIFIED;
-          } else {
-            finalResult = HeritageStatus.REJECTED;
-          }
-        }
-
-        // ================================
-        // 10. Update Heritage
-        // ================================
-
-        heritage.status = finalResult;
-
-        await heritageRepo.save(heritage);
+      // 7. Chưa đủ tất cả expert hoàn thành -> giữ nguyên trạng thái chờ
+      if (completedCount < totalAssigned) {
+        console.info(
+          `[INFO] [SUBMIT_VOTE] Waiting for remaining experts | HeritageID: ${heritage.id} | Progress: ${completedCount}/${totalAssigned} (A:${approvedCount}, R:${rejectedCount}, AB:${abstainedCount})`
+        );
 
         return {
           currentApproved: approvedCount,
@@ -304,10 +201,60 @@ export class VerificationService {
           totalAssigned,
           completedCount,
           heritageStatus: heritage.status,
-          isFinalized: true,
+          isFinalized: false,
         };
-      },
-    );
+      }
+
+      // 8. Tất cả expert đã vote -> Tính kết quả dựa trên số phiếu hợp lệ (bỏ qua ABSTAINED)
+      const validVotes = approvedCount + rejectedCount;
+
+      // Nếu tất cả đều bỏ phiếu trắng -> Không đủ cơ sở thẩm định, không tự ý reject
+      if (validVotes === 0) {
+        console.warn(
+          `[WARN] [SUBMIT_VOTE] All experts abstained, awaiting admin reassignment | HeritageID: ${heritage.id} | TotalAbstained: ${abstainedCount}`
+        );
+
+        return {
+          currentApproved: approvedCount,
+          currentRejected: rejectedCount,
+          currentAbstained: abstainedCount,
+          totalAssigned,
+          completedCount,
+          heritageStatus: heritage.status, // Giữ nguyên SUBMITTED
+          isFinalized: false,
+          needsReassignment: true,
+        };
+      }
+
+      // Quy tắc đa số quá bán (> 50% phiếu hợp lệ đồng ý):
+      // - 1/1 APPROVED -> 1 > 0 -> VERIFIED
+      // - 2/2 APPROVED -> 2 > 0 -> VERIFIED
+      // - 1 APPROVED, 1 REJECTED -> 1 > 1 (false) -> REJECTED
+      // - 2 APPROVED, 1 REJECTED -> 2 > 1 -> VERIFIED
+      // - 1 APPROVED, 2 ABSTAINED -> validVotes = 1, 1 > 0 -> VERIFIED
+      const finalResult =
+        approvedCount > rejectedCount
+          ? HeritageStatus.VERIFIED
+          : HeritageStatus.REJECTED;
+
+      // 9. Cập nhật trạng thái cuối cùng cho Heritage
+      heritage.status = finalResult;
+      await heritageRepo.save(heritage);
+
+      console.info(
+        `[INFO] [SUBMIT_VOTE] Heritage finalized | HeritageID: ${heritage.id} | Code: ${heritage.heritageCode} | Result: ${finalResult} | Votes(A:${approvedCount}, R:${rejectedCount}, AB:${abstainedCount})`
+      );
+
+      return {
+        currentApproved: approvedCount,
+        currentRejected: rejectedCount,
+        currentAbstained: abstainedCount,
+        totalAssigned,
+        completedCount,
+        heritageStatus: heritage.status,
+        isFinalized: true,
+      };
+    });
   }
 
   /**

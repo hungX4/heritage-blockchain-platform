@@ -2,14 +2,15 @@ import { Router } from 'express';
 import { HeritageController } from '../controllers/heritage.controller.js';
 import { validateDto } from '../middleware/validate.middleware.js';
 import { CreateHeritageDto, UpdateStatusDto } from '../types/dto/heritage.dto.js';
+import { AuthMiddleware } from '../middleware/auth.middleware.js';
 
 export const heritageRouter = Router();
 
-heritageRouter.get('/', HeritageController.getAllHeritages);
+heritageRouter.get('/', AuthMiddleware.optionalAuthenticate, HeritageController.getAllHeritages);
 
 heritageRouter.get('/:id', HeritageController.getHeritageById);
 
-heritageRouter.post('/', validateDto(CreateHeritageDto), HeritageController.createHeritage);
+heritageRouter.post('/', validateDto(CreateHeritageDto), AuthMiddleware.authenticate, HeritageController.createHeritage);
 
 heritageRouter.put('/:id', HeritageController.updateHeritage);
 

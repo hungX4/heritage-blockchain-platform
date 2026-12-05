@@ -13,11 +13,13 @@ import {
   Landmark,
   ShieldAlert,
   FileText,
+  X
 } from 'lucide-react';
-import { heritageApi } from '../services/heritage.api';
 import { HeritageVersion, heritageVersionApi } from '../api/heritage-version.api';
 import type { Heritage, HeritageStatus } from '../types/heritage';
-import { blockchainApi, type BlockchainRecord } from '../services/blockchain.api';
+import { blockchainApi, type BlockchainRecord } from '../api/blockchain.api';
+import { heritageApi } from '../api/heritage.api';
+import { toast } from 'react-hot-toast';
 
 export function BlockchainRecordsPage() {
   const [activeTab, setActiveTab] = useState<'verified' | 'published' | 'records'>('verified');
@@ -30,7 +32,7 @@ export function BlockchainRecordsPage() {
   const [publishedList, setPublishedList] = useState<Heritage[]>([]);
   const [blockchainRecords, setBlockchainRecords] = useState<BlockchainRecord[]>([]);
   const [recordsError, setRecordsError] = useState('');
-
+  const [confirmHeritage, setConfirmHeritage] = useState<Heritage | null>(null);
   // 1. TÍCH HỢP DEBOUNCE (400ms) CHO TÌM KIẾM
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -51,15 +53,15 @@ export function BlockchainRecordsPage() {
     setLoading(true);
     try {
       const [verifiedRes, publishedRes] = await Promise.all([
-        heritageApi.list({ status: 'VERIFIED' as HeritageStatus, search: debouncedSearch }),
-        heritageApi.list({ status: 'PUBLISHED' as HeritageStatus, search: debouncedSearch }),
+        heritageApi.getAll({ status: 'VERIFIED' as HeritageStatus, search: debouncedSearch }),
+        heritageApi.getAll({ status: 'PUBLISHED' as HeritageStatus, search: debouncedSearch }),
       ]);
 
-      if (verifiedRes.data?.data) {
-        setVerifiedList(verifiedRes.data.data);
+      if (verifiedRes.data) {
+        setVerifiedList(verifiedRes.data);
       }
-      if (publishedRes.data?.data) {
-        setPublishedList(publishedRes.data.data);
+      if (publishedRes.data) {
+        setPublishedList(publishedRes.data);
       }
       try {
         const recordsRes = await blockchainApi.records();
@@ -81,28 +83,31 @@ export function BlockchainRecordsPage() {
   }, [debouncedSearch]);
 
   // 3. XỬ LÝ XUẤT BẢN ON-CHAIN
-  const handlePublish = async (heritage: Heritage) => {
-    const isConfirmed = window.confirm(
-      `QUYẾT ĐỊNH XUẤT BẢN DI SẢN QUỐC GIA\n\n` +
-      `Tên di sản: ${heritage.name}\n` +
-      `Mã định danh: ${heritage.id}\n\n` +
-      `Hành động này sẽ thực hiện đóng dấu niêm phong dữ liệu lên Sổ cái Điện tử (Blockchain). ` +
-      `Bản ghi sau khi tạo lập sẽ có giá trị pháp lý không thể sửa đổi hoặc xóa bỏ.`
-    );
+  // Mở popup xác nhận
+  const handleOpenPublishModal = (heritage: Heritage) => {
+    setConfirmHeritage(heritage);
+  };
 
-    if (!isConfirmed) return;
+  // Xử lý xuất bản On-Chain sau khi xác nhận trên Popup
+  const handleConfirmPublish = async () => {
+    if (!confirmHeritage) return;
 
+    const heritage = confirmHeritage;
     setPublishingId(heritage.id);
     try {
       const res = await heritageVersionApi.publish(heritage.id);
 
       if (res.data?.success || res.status === 201) {
-        alert(`✅ XUẤT BẢN THÀNH CÔNG!\n\nMã giao dịch (TxHash): ${res.data?.data?.txHash || 'Đã ghi sổ cái'}`);
+        const txHash = res.data?.data?.blockchainTxHash;
+        const shortHash = txHash ? `${txHash.slice(0, 10)}...${txHash.slice(-8)}` : 'Đã ghi sổ cái';
+        toast.success(`Xuất bản thành công! TxHash: ${shortHash}`);
+        setConfirmHeritage(null);
         await loadData();
       }
     } catch (error: any) {
-      const errorMsg = error.response?.data?.message || 'Có lỗi phát sinh trong quá trình lưu bản ghi Blockchain';
-      alert(`❌ KHÔNG THỂ XUẤT BẢN: ${errorMsg}`);
+      const errorMsg =
+        error.response?.data?.message || 'Có lỗi phát sinh trong quá trình lưu bản ghi Blockchain';
+      toast.error(`Không thể xuất bản: ${errorMsg}`);
     } finally {
       setPublishingId(null);
     }
@@ -111,9 +116,8 @@ export function BlockchainRecordsPage() {
   return (
     <div className="min-h-screen bg-[#fbfbf9] font-sans text-slate-800 pb-16">
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[88px] w-[870px] left-1/2 -translate-x-1/2 bg-[#A50C1E]" />
       {/* ================= PHẦN ĐẦU TRANG: KHỐI ĐỎ CỜ DI SẢN ================= */}
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-28">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-4">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
 
 
@@ -304,7 +308,7 @@ export function BlockchainRecordsPage() {
                         <td className="px-6 py-3.5 text-right">
                           <button
                             type="button"
-                            onClick={() => handlePublish(item)}
+                            onClick={() => handleOpenPublishModal(item)}
                             disabled={publishingId === item.id}
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-[#A50C1E] hover:bg-red-800 rounded-lg shadow-xs transition-all cursor-pointer disabled:opacity-50"
                           >
@@ -353,7 +357,7 @@ export function BlockchainRecordsPage() {
                   ) : (
                     publishedList.map((item, index) => {
                       const latestVersion = getLatestVersion(item);
-                      const txHash = latestVersion?.txHash;
+                      const txHash = latestVersion?.blockchainTxHash;
 
                       return (
                         <tr key={item.id} className="hover:bg-stone-50 transition-colors">
@@ -464,6 +468,92 @@ export function BlockchainRecordsPage() {
           )}
         </div>
       </div>
+      {/* ================= MODAL XÁC NHẬN XUẤT BẢN ON-CHAIN ================= */}
+      {confirmHeritage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => {
+            if (!publishingId) setConfirmHeritage(null);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-stone-200 bg-white shadow-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-stone-200 bg-stone-50 px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-[#A50C1E] border border-red-200">
+                  <ShieldAlert size={18} />
+                </div>
+                <h3
+                  className="text-sm font-bold text-slate-900 uppercase tracking-wide"
+                  style={{ fontFamily: "'Merriweather', Georgia, serif" }}
+                >
+                  Quyết định xuất bản On-Chain
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={!!publishingId}
+                onClick={() => setConfirmHeritage(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-stone-200 hover:text-slate-600 transition-colors disabled:opacity-40 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-5 space-y-4 text-xs text-slate-700">
+              <div className="rounded-lg border border-stone-200 bg-stone-50/80 p-3.5 space-y-1.5">
+                <div>
+                  <span className="text-slate-500">Tên di sản: </span>
+                  <span className="font-bold text-slate-900">{confirmHeritage.name}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">Mã định danh: </span>
+                  <span className="font-mono text-[11px] font-semibold text-slate-800">
+                    {confirmHeritage.id}
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900 leading-relaxed">
+                Hành động này sẽ thực hiện <strong>đóng dấu niêm phong dữ liệu</strong> lên Sổ cái Điện tử (Blockchain). Bản ghi sau khi tạo lập sẽ có giá trị pháp lý <strong>không thể sửa đổi hoặc xóa bỏ</strong>.
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-end gap-2.5 border-t border-stone-200 bg-stone-50/60 px-5 py-3.5">
+              <button
+                type="button"
+                disabled={!!publishingId}
+                onClick={() => setConfirmHeritage(null)}
+                className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-stone-100 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                disabled={!!publishingId}
+                onClick={handleConfirmPublish}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#A50C1E] px-4 py-2 text-xs font-bold text-white hover:bg-red-800 transition-colors disabled:opacity-60 cursor-pointer shadow-xs"
+              >
+                {publishingId ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" /> Đang ký số...
+                  </>
+                ) : (
+                  <>
+                    <Send size={14} /> Xác nhận niêm phong
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+
   );
 }

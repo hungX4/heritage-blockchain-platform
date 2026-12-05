@@ -1,4 +1,5 @@
-import { api } from './api';
+
+import axiosClient from './axiosClient';
 
 export interface BlockchainRecord {
   id: string;
@@ -13,6 +14,6 @@ export interface BlockchainRecord {
 }
 
 export const blockchainApi = {
-  records: () => api.get<{ success: boolean; data: BlockchainRecord[]; message?: string }>('/blockchain-records')
+  records: () => axiosClient.get<{ success: boolean; data: BlockchainRecord[]; message?: string }>('/blockchain-records')
 };
 

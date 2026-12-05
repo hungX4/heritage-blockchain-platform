@@ -165,10 +165,10 @@ export function HeritageDetailPage() {
         <h2 className="text-xl font-bold text-slate-800">Không tìm thấy di sản</h2>
         <p className="mt-1 text-xs text-slate-500">Hồ sơ di sản có thể đã bị xóa hoặc đường dẫn không hợp lệ.</p>
         <button
-          onClick={() => navigate('/heritages')}
+          onClick={() => navigate('/heritage/create')}
           className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#A50C1E] px-4 py-2 text-xs font-bold text-white hover:bg-red-800 transition-all cursor-pointer"
         >
-          <ArrowLeft size={16} /> Quay lại danh sách
+          <ArrowLeft size={16} /> Quay lại
         </button>
       </div>
     );

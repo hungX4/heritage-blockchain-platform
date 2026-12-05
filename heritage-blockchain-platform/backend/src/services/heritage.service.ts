@@ -1,6 +1,7 @@
 import { AppDataSource } from '../config/database.js';
 import { HeritageMedia } from '../models/heritage-media.model.js';
 import { Heritage } from '../models/heritage.model.js';
+import { User } from '../models/user.model.js';
 import { CreateHeritageDto, UpdateStatusDto } from '../types/dto/heritage.dto.js';
 import { HeritageStatus } from '../types/enums/heritage.enum.js';
 import { VerificationService } from './verification.service.js';
@@ -11,12 +12,41 @@ export class HeritageService {
     return AppDataSource.getRepository(Heritage);
   }
 
-  static async getAllHeritages(filters: { status?: HeritageStatus; search?: string }) {
+  static async isUserReviewerOrAdmin(userId: string): Promise<boolean> {
+    const user = await AppDataSource.getRepository(User).findOne({
+      where: { id: userId },
+      select: ['id', 'role'], // Đổi tên cột nếu entity User dùng tên khác (vd: roleCode)
+    });
+
+    if (!user) return false;
+
+    const allowedRoles = ['EXPERT', 'ADMIN', 'SYSTEM_ADMIN'];
+    return allowedRoles.includes(String(user.role));
+  }
+
+  static async getAllHeritages(filters: {
+    status?: HeritageStatus;
+    search?: string;
+    creatorId?: string;
+    excludeOtherDraftsForUserId?: string;
+  }) {
     const query = this.heritageRepository
       .createQueryBuilder('heritage')
       .orderBy('heritage.createdAt', 'DESC')
       .leftJoinAndSelect('heritage.versions', 'versions')
       .addOrderBy('versions.version', 'DESC');
+
+    if (filters.creatorId) {
+      query.andWhere('heritage.createdBy = :creatorId', { creatorId: filters.creatorId });
+    } else if (filters.excludeOtherDraftsForUserId) {
+      query.andWhere(
+        '(heritage.status != :draftStatus OR heritage.createdBy = :currentUserId)',
+        {
+          draftStatus: HeritageStatus.DRAFT,
+          currentUserId: filters.excludeOtherDraftsForUserId,
+        }
+      );
+    }
 
     if (filters.status) {
       query.andWhere('heritage.status = :status', { status: filters.status });
@@ -24,7 +54,7 @@ export class HeritageService {
 
     if (filters.search) {
       query.andWhere('(heritage.name LIKE :search OR heritage.heritageCode LIKE :search)', {
-        search: `%${filters.search}%`
+        search: `%${filters.search}%`,
       });
     }
 
@@ -46,7 +76,7 @@ export class HeritageService {
     });
   }
 
-  static async createHeritage(heritageData: CreateHeritageDto) {
+  static async createHeritage(heritageData: CreateHeritageDto & { createdBy?: string }) {
     const duplicate = await this.heritageRepository.findOneBy({
       heritageCode: heritageData.heritageCode.trim()
     });
@@ -69,6 +99,7 @@ export class HeritageService {
         sourceUrl: heritageData.sourceUrl?.trim(),
         sourceDocumentCid: heritageData.sourceDocumentCid?.trim(),
         recognizedAt: heritageData.recognizedAt ? new Date(heritageData.recognizedAt) : undefined,
+        creator: heritageData.createdBy ? { id: heritageData.createdBy } : undefined,
         status: HeritageStatus.DRAFT,
       });
 
@@ -139,15 +170,30 @@ export class HeritageService {
     const heritage = await this.heritageRepository.findOneBy({ id });
 
     if (!heritage) {
+      console.warn(`[WARN] [SUBMIT_HERITAGE] Heritage not found | HeritageID: ${id}`);
       throw new Error('HERITAGE_NOT_FOUND');
     }
 
     if (heritage.status !== HeritageStatus.DRAFT && heritage.status !== HeritageStatus.REJECTED) {
+      console.warn(
+        `[WARN] [SUBMIT_HERITAGE] Invalid status transition | HeritageID: ${id} | Code: ${heritage.heritageCode} | CurrentStatus: ${heritage.status}`
+      );
       throw new Error('HERITAGE_CANNOT_BE_SUBMITTED');
+    }
+
+    if (!heritage.sourceDocumentCid || !heritage.sourceDocumentCid.trim()) {
+      console.warn(
+        `[WARN] [SUBMIT_HERITAGE] Missing sourceDocumentCid | HeritageID: ${id} | Code: ${heritage.heritageCode}`
+      );
+      throw new Error('MISSING_SOURCE_DOCUMENT_CID');
     }
 
     heritage.status = HeritageStatus.SUBMITTED;
     await this.heritageRepository.save(heritage);
+
+    console.info(
+      `[INFO] [SUBMIT_HERITAGE] Success | HeritageID: ${heritage.id} | Code: ${heritage.heritageCode} | SourceDocCID: ${heritage.sourceDocumentCid}`
+    );
 
     return heritage;
   }

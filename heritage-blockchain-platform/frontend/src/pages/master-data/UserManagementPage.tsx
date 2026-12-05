@@ -155,14 +155,12 @@ export function UserManagementPage() {
 
   return (
     <div className="min-h-screen bg-[#fbfbf9] font-sans text-slate-800 pb-16">
-
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[88px] w-[870px] left-1/2 -translate-x-1/2 bg-[#A50C1E]" />
       {/* ================= PHẦN ĐẦU TRANG: KHỐI ĐỎ CỜ DI SẢN ================= */}
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <h1
-              className="text-3xl sm:text-4xl font-bold tracking-tight text-black pt-32  leading-tight"
+              className="text-3xl sm:text-4xl font-bold tracking-tight text-black pt-4  leading-tight"
               style={{ fontFamily: "'Merriweather', Georgia, serif" }}
             >
               Quản Lý Người Dùng & Phân Quyền

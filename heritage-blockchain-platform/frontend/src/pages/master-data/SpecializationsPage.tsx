@@ -108,9 +108,8 @@ export function SpecializationsPage() {
 
   return (
     <div className="min-h-screen bg-[#fbfbf9] font-sans text-slate-800 pb-16">
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[88px] w-[870px] left-1/2 -translate-x-1/2 bg-[#A50C1E]" />
       {/* ================= PHẦN ĐẦU TRANG: KHỐI ĐỎ CỜ DI SẢN ================= */}
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-32">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <h1

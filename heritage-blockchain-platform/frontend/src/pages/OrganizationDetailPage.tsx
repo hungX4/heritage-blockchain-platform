@@ -17,7 +17,7 @@ import {
   Users,
   UserX,
   Shield,
-  Crown
+  Crown,
 } from 'lucide-react';
 import axiosClient from '../api/axiosClient';
 import { useAuthStore } from '../store/authStore';
@@ -78,59 +78,64 @@ function OrgDetailSection({
   const canJoin = !user?.organizationId && user?.role === 'USER';
 
   return (
-    <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-      <div className="flex flex-col gap-4 border-b border-stone-100 pb-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
-            <Building2 size={28} />
+    <section className="rounded-lg border border-neutral-200 bg-white">
+      {/* Header */}
+      <div className="flex flex-col gap-5 border-b border-neutral-200 p-6 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-start gap-4">
+          <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-md border border-neutral-200 bg-neutral-900 text-white">
+            <Building2 size={22} />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-slate-800">{org.name}</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-4 text-xs text-slate-500">
-              <span className="flex items-center gap-1">
-                <Mail size={14} className="text-slate-400" /> {org.contactEmail}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl font-bold tracking-tight text-neutral-900 sm:text-2xl">
+                {org.name}
+              </h1>
+              <span className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-800 px-2 py-0.5 text-[11px] font-semibold text-white">
+                <ShieldCheck size={12} /> Đã phê duyệt
               </span>
-              <span className="flex items-center gap-1">
-                <Calendar size={14} className="text-slate-400" /> Ngày thành lập: {new Date(org.createdAt).toLocaleDateString('vi-VN')}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-neutral-500">
+              <span className="flex items-center gap-1.5">
+                <Mail size={13} className="text-neutral-400" />
+                {org.contactEmail}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Calendar size={13} className="text-neutral-400" />
+                Ngày thành lập: {new Date(org.createdAt).toLocaleDateString('vi-VN')}
               </span>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">
-            <ShieldCheck size={14} /> Đã phê duyệt chính thức
-          </span>
-
-          {/* Nút Rời khỏi tổ chức (ẨN nếu là ORG_ADMIN) */}
+        {/* Actions */}
+        <div className="flex flex-wrap items-center gap-2.5">
           {isMemberOfThisOrg && user?.role !== 'ORG_ADMIN' && (
             <button
               onClick={onLeaveOrg}
               disabled={actionLoading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
             >
               {actionLoading ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />}
               Rời khỏi tổ chức
             </button>
           )}
 
-          {/* Nút Xin gia nhập / Hủy đơn */}
           {canJoin && (
             <>
               {pendingRequestId ? (
                 <button
                   onClick={onCancelRequest}
                   disabled={actionLoading}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100 transition-colors disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-neutral-300 bg-neutral-50 px-3.5 py-2 text-xs font-semibold text-neutral-800 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
                 >
                   {actionLoading ? <Loader2 size={14} className="animate-spin" /> : <Clock size={14} />}
-                  Đang chờ duyệt (Hủy)
+                  Đang chờ duyệt (Hủy đơn)
                 </button>
               ) : (
                 <button
                   onClick={onJoin}
                   disabled={actionLoading}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 shadow-sm"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-red-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-800 disabled:opacity-50"
                 >
                   {actionLoading ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />}
                   Xin gia nhập
@@ -141,16 +146,21 @@ function OrgDetailSection({
         </div>
       </div>
 
-      <div className="mt-6 space-y-6">
+      {/* Body */}
+      <div className="space-y-6 p-6">
         <div>
-          <h3 className="mb-2 text-sm font-bold text-slate-800">Giới thiệu & Chức năng</h3>
-          <p className="whitespace-pre-line rounded-lg bg-stone-50 p-4 text-sm leading-relaxed text-slate-600 border border-stone-100">
+          <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-neutral-500">
+            Giới thiệu & Chức năng
+          </h3>
+          <div className="whitespace-pre-line rounded-md border border-neutral-200 bg-neutral-50 p-4 text-sm leading-relaxed text-neutral-700">
             {org.description}
-          </p>
+          </div>
         </div>
 
         <div>
-          <h3 className="mb-2 text-sm font-bold text-slate-800">Hồ sơ & Tài liệu đính kèm</h3>
+          <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-500">
+            Hồ sơ & Tài liệu pháp lý
+          </h3>
           {org.legalDocumentUrls && org.legalDocumentUrls.length > 0 ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
               {org.legalDocumentUrls.map((url, idx) => (
@@ -159,22 +169,24 @@ function OrgDetailSection({
                   href={url}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center justify-between rounded-lg border border-stone-200 bg-white p-3 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-500 hover:text-emerald-700"
+                  className="flex items-center justify-between rounded-md border border-neutral-200 bg-white px-3.5 py-2.5 text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-900 hover:bg-neutral-50"
                 >
                   <div className="flex items-center gap-2 truncate">
-                    <FileText size={16} className="text-slate-400" />
+                    <FileText size={15} className="flex-shrink-0 text-red-700" />
                     <span className="truncate">Tài liệu pháp lý #{idx + 1}</span>
                   </div>
-                  <ExternalLink size={14} />
+                  <ExternalLink size={13} className="flex-shrink-0 text-neutral-400" />
                 </a>
               ))}
             </div>
           ) : (
-            <p className="text-xs text-slate-400 italic">Không có tài liệu minh chứng công khai.</p>
+            <p className="text-xs italic text-neutral-400">
+              Không có tài liệu minh chứng công khai.
+            </p>
           )}
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -216,7 +228,6 @@ function OrgPendingRequestsSection({
       alert(action === 'APPROVE' ? 'Đã duyệt thành viên thành công!' : 'Đã từ chối đơn!');
       setRequests((prev) => prev.filter((item) => item.id !== requestId));
 
-      // Nếu phê duyệt thành công -> Gọi callback reload lại danh sách thành viên
       if (action === 'APPROVE') {
         onRequestApproved();
       }
@@ -228,54 +239,70 @@ function OrgPendingRequestsSection({
   };
 
   return (
-    <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-      <div className="mb-4 flex items-center justify-between border-b border-stone-100 pb-3">
-        <h3 className="flex items-center gap-2 text-base font-bold text-slate-800">
-          <Clock size={18} className="text-amber-600" />
-          Duyệt đơn gia nhập ({requests.length})
+    <section className="rounded-lg border border-neutral-200 bg-white">
+      <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-4">
+        <h3 className="flex items-center gap-2 text-sm font-bold text-neutral-900">
+          <Clock size={16} className="text-red-700" />
+          Duyệt đơn gia nhập
         </h3>
+        <span className="rounded border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-700">
+          {requests.length} chờ duyệt
+        </span>
       </div>
 
-      {loading ? (
-        <div className="flex justify-center py-6">
-          <Loader2 size={24} className="animate-spin text-emerald-600" />
-        </div>
-      ) : requests.length === 0 ? (
-        <p className="py-4 text-center text-xs text-slate-400">Không có đơn gia nhập nào đang chờ duyệt.</p>
-      ) : (
-        <div className="divide-y divide-stone-100">
-          {requests.map((req) => (
-            <div key={req.id} className="flex items-center justify-between py-3">
-              <div>
-                <p className="text-sm font-semibold text-slate-800">{req.user.fullName || 'Người dùng'}</p>
-                <p className="text-xs text-slate-500">{req.user.email}</p>
-                <span className="mt-1 text-[11px] text-slate-400 block">
-                  Ngày gửi: {new Date(req.createdAt).toLocaleDateString('vi-VN')}
-                </span>
-              </div>
+      <div className="p-6">
+        {loading ? (
+          <div className="flex justify-center py-6">
+            <Loader2 size={22} className="animate-spin text-red-700" />
+          </div>
+        ) : requests.length === 0 ? (
+          <p className="py-4 text-center text-xs text-neutral-400">
+            Không có đơn gia nhập nào đang chờ duyệt.
+          </p>
+        ) : (
+          <div className="divide-y divide-neutral-100">
+            {requests.map((req) => (
+              <div
+                key={req.id}
+                className="flex flex-col justify-between gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-neutral-900">
+                    {req.user.fullName || 'Người dùng'}
+                  </p>
+                  <p className="text-xs text-neutral-500">{req.user.email}</p>
+                  <span className="mt-1 block text-[11px] text-neutral-400">
+                    Ngày gửi: {new Date(req.createdAt).toLocaleDateString('vi-VN')}
+                  </span>
+                </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => handleProcess(req.id, 'APPROVE')}
-                  disabled={processingId === req.id}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
-                >
-                  {processingId === req.id ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-                  Duyệt
-                </button>
-                <button
-                  onClick={() => handleProcess(req.id, 'REJECT')}
-                  disabled={processingId === req.id}
-                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
-                >
-                  <X size={14} /> Từ chối
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleProcess(req.id, 'APPROVE')}
+                    disabled={processingId === req.id}
+                    className="inline-flex items-center gap-1 rounded-md bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-neutral-800 disabled:opacity-50"
+                  >
+                    {processingId === req.id ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <Check size={13} />
+                    )}
+                    Duyệt
+                  </button>
+                  <button
+                    onClick={() => handleProcess(req.id, 'REJECT')}
+                    disabled={processingId === req.id}
+                    className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
+                  >
+                    <X size={13} /> Từ chối
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -313,7 +340,6 @@ function OrgMemberListSection({
     if (orgId) fetchMembers();
   }, [orgId, refreshKey]);
 
-  // Admin Kick thành viên
   const handleKickMember = async (memberId: string, memberName: string) => {
     if (!window.confirm(`Bạn có chắc muốn xóa thành viên "${memberName || 'này'}" khỏi tổ chức?`)) return;
 
@@ -330,89 +356,100 @@ function OrgMemberListSection({
   };
 
   return (
-    <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-      <div className="mb-4 flex items-center justify-between border-b border-stone-100 pb-3">
-        <h3 className="flex items-center gap-2 text-base font-bold text-slate-800">
-          <Users size={18} className="text-emerald-600" />
-          Danh sách thành viên ({members.length})
+    <section className="rounded-lg border border-neutral-200 bg-white">
+      <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-4">
+        <h3 className="flex items-center gap-2 text-sm font-bold text-neutral-900">
+          <Users size={16} className="text-neutral-700" />
+          Danh sách thành viên
         </h3>
+        <span className="rounded border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-700">
+          {members.length} thành viên
+        </span>
       </div>
 
-      {loading ? (
-        <div className="flex justify-center py-6">
-          <Loader2 size={24} className="animate-spin text-emerald-600" />
-        </div>
-      ) : members.length === 0 ? (
-        <p className="py-4 text-center text-xs text-slate-400">Chưa có thành viên nào.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-stone-100 bg-stone-50 text-slate-500 font-semibold">
-                <th className="p-3 rounded-l-lg">Họ & Tên</th>
-                <th className="p-3">Email</th>
-                <th className="p-3">Vai trò</th>
-                {isOrgAdmin && <th className="p-3 text-right rounded-r-lg">Thao tác Admin</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100">
-              {members.map((member) => {
-                const isAdmin = member.role === 'ORG_ADMIN';
-                const isSelf = member.id === currentUserId;
+      <div className="p-6">
+        {loading ? (
+          <div className="flex justify-center py-6">
+            <Loader2 size={22} className="animate-spin text-red-700" />
+          </div>
+        ) : members.length === 0 ? (
+          <p className="py-4 text-center text-xs text-neutral-400">Chưa có thành viên nào.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  <th className="px-4 py-3">Họ & Tên</th>
+                  <th className="px-4 py-3">Email</th>
+                  <th className="px-4 py-3">Vai trò</th>
+                  {isOrgAdmin && <th className="px-4 py-3 text-right">Thao tác</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {members.map((member) => {
+                  const isAdmin = member.role === 'ORG_ADMIN';
+                  const isSelf = member.id === currentUserId;
 
-                return (
-                  <tr key={member.id} className="hover:bg-stone-50/50 transition-colors">
-                    <td className="p-3 font-medium text-slate-800">
-                      {member.fullName || 'Thành viên'} {isSelf && <span className="text-[10px] text-emerald-600 font-bold">(Bạn)</span>}
-                    </td>
-                    <td className="p-3 text-slate-500">{member.email}</td>
-                    <td className="p-3">
-                      {isAdmin ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 border border-amber-200">
-                          <Crown size={12} /> Org Admin
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                          Thành viên
-                        </span>
-                      )}
-                    </td>
-
-                    {/* KHU VỰC THAO TÁC CỦA ADMIN */}
-                    {isOrgAdmin && (
-                      <td className="p-3 text-right">
-                        {!isSelf && (
-                          <div className="flex items-center justify-end gap-2">
-                            {/* Nút Sửa Role (Disable - Chờ bổ sung Chuyên khoa / Specialize sau) */}
-                            <button
-                              disabled
-                              title="Tùy chỉnh vai trò sẽ được mở sau khi tích hợp phần Chuyên khoa (Specialize)"
-                              className="inline-flex items-center gap-1 rounded border border-stone-200 bg-stone-100 px-2 py-1 text-[11px] font-medium text-slate-400 cursor-not-allowed"
-                            >
-                              <Shield size={12} /> Sửa Role
-                            </button>
-
-                            {/* Nút Kick Thành viên */}
-                            <button
-                              onClick={() => handleKickMember(member.id, member.fullName || member.email)}
-                              disabled={actionUserId === member.id}
-                              className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
-                            >
-                              {actionUserId === member.id ? <Loader2 size={12} className="animate-spin" /> : <UserX size={12} />}
-                              Kick
-                            </button>
-                          </div>
+                  return (
+                    <tr key={member.id} className="transition-colors hover:bg-neutral-50">
+                      <td className="px-4 py-3.5 font-medium text-neutral-900">
+                        {member.fullName || 'Thành viên'}{' '}
+                        {isSelf && (
+                          <span className="ml-1 text-[11px] font-semibold text-red-700">(Bạn)</span>
                         )}
                       </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+                      <td className="px-4 py-3.5 text-neutral-600">{member.email}</td>
+                      <td className="px-4 py-3.5">
+                        {isAdmin ? (
+                          <span className="inline-flex items-center gap-1 rounded border border-neutral-900 bg-neutral-900 px-2 py-0.5 text-[11px] font-semibold text-white">
+                            <Crown size={11} /> Org Admin
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-700">
+                            Thành viên
+                          </span>
+                        )}
+                      </td>
+
+                      {isOrgAdmin && (
+                        <td className="px-4 py-3.5 text-right">
+                          {!isSelf && (
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                disabled
+                                title="Tùy chỉnh vai trò sẽ được mở sau khi tích hợp phần Chuyên khoa (Specialize)"
+                                className="inline-flex cursor-not-allowed items-center gap-1 rounded border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-400"
+                              >
+                                <Shield size={12} /> Sửa Role
+                              </button>
+
+                              <button
+                                onClick={() =>
+                                  handleKickMember(member.id, member.fullName || member.email)
+                                }
+                                disabled={actionUserId === member.id}
+                                className="inline-flex items-center gap-1 rounded border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
+                              >
+                                {actionUserId === member.id ? (
+                                  <Loader2 size={12} className="animate-spin" />
+                                ) : (
+                                  <UserX size={12} />
+                                )}
+                                Xóa
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -451,7 +488,6 @@ export default function OrganizationDetailPage() {
     if (id) fetchOrgDetail();
   }, [id]);
 
-  // Handlers cho User Thường
   const handleJoinRequest = async () => {
     if (!org) return;
     try {
@@ -504,19 +540,19 @@ export default function OrganizationDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 size={32} className="animate-spin text-emerald-600" />
+      <div className="flex h-64 items-center justify-center bg-white">
+        <Loader2 size={28} className="animate-spin text-red-700" />
       </div>
     );
   }
 
   if (!org) {
     return (
-      <div className="mx-auto max-w-3xl p-6 text-center">
-        <p className="text-slate-500">Không tìm thấy thông tin tổ chức.</p>
+      <div className="mx-auto max-w-3xl px-6 py-12 text-center">
+        <p className="text-sm text-neutral-600">Không tìm thấy thông tin tổ chức.</p>
         <button
           onClick={() => navigate('/organization/list')}
-          className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-emerald-600 hover:underline"
+          className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-red-700 hover:underline"
         >
           <ArrowLeft size={16} /> Quay lại danh sách
         </button>
@@ -528,40 +564,39 @@ export default function OrganizationDetailPage() {
   const isOrgAdmin = isMemberOfThisOrg && user?.role === 'ORG_ADMIN';
 
   return (
-    <div className="mx-auto max-w-4xl p-6 space-y-6">
-      <button
-        onClick={() => navigate('/organization/list')}
-        className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-800 transition-colors"
-      >
-        <ArrowLeft size={16} /> Quay lại danh sách tổ chức
-      </button>
+    <div className="min-h-screen bg-white">
+      <div className="mx-auto max-w-4xl space-y-6 px-6 py-8">
+        <button
+          onClick={() => navigate('/organization/list')}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-500 transition-colors hover:text-neutral-900"
+        >
+          <ArrowLeft size={14} /> Quay lại danh sách tổ chức
+        </button>
 
-      {/* COMPONENT 1: THÔNG TIN DETAIL */}
-      <OrgDetailSection
-        org={org}
-        user={user}
-        pendingRequestId={pendingRequestId}
-        actionLoading={actionLoading}
-        onJoin={handleJoinRequest}
-        onCancelRequest={handleCancelRequest}
-        onLeaveOrg={handleLeaveOrganization}
-      />
-
-      {/* COMPONENT 2: YÊU CẦU GIA NHẬP (CHỈ HIỆN CHO ORG_ADMIN) */}
-      {isOrgAdmin && (
-        <OrgPendingRequestsSection
-          orgId={org.id}
-          onRequestApproved={() => setMemberRefreshKey((prev) => prev + 1)}
+        <OrgDetailSection
+          org={org}
+          user={user}
+          pendingRequestId={pendingRequestId}
+          actionLoading={actionLoading}
+          onJoin={handleJoinRequest}
+          onCancelRequest={handleCancelRequest}
+          onLeaveOrg={handleLeaveOrganization}
         />
-      )}
 
-      {/* COMPONENT 3: DANH SÁCH THÀNH VIÊN (HIỆN CHO TẤT CẢ, KICK/EDIT CHỈ CHO ADMIN) */}
-      <OrgMemberListSection
-        orgId={org.id}
-        isOrgAdmin={isOrgAdmin}
-        currentUserId={user?.id}
-        refreshKey={memberRefreshKey}
-      />
+        {isOrgAdmin && (
+          <OrgPendingRequestsSection
+            orgId={org.id}
+            onRequestApproved={() => setMemberRefreshKey((prev) => prev + 1)}
+          />
+        )}
+
+        <OrgMemberListSection
+          orgId={org.id}
+          isOrgAdmin={isOrgAdmin}
+          currentUserId={user?.id}
+          refreshKey={memberRefreshKey}
+        />
+      </div>
     </div>
   );
 }

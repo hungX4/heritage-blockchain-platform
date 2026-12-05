@@ -9,7 +9,6 @@ export function AppLayout() {
       {/* Navbar nổi cố định trên cùng */}
       <Navbar />
 
-
       {/* Main chứa Hero và các trang nội dung - Tràn 100% không vướng Padding */}
       <main className="w-full p-0 m-0">
         <Outlet />

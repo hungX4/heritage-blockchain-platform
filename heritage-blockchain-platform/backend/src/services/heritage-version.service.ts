@@ -6,7 +6,7 @@ import { HeritageStatus } from "../types/enums/heritage.enum.js";
 import { HeritageSnapshot } from "../types/interface/heritage-snapshot.type.js";
 import { sha256 } from "../utils/hash.until.js";
 import { BlockchainService } from "./blockchain.service.js";
-
+import { BlockchainRecord } from "../models/blockchain-record.model.js";
 export interface GetVersionFilter {
   search?: string;
   location?: string;
@@ -27,6 +27,7 @@ const formatToIso = (dateVal?: string | Date | null) => {
 export class HeritageVersionService {
   private static versionRepo = AppDataSource.getRepository(HeritageVersion);
   private static IPFS_GATEWAY = 'https://gateway.pinata.cloud/ipfs';
+
   static async publish(
     heritageId: string,
     adminId: string
@@ -167,34 +168,34 @@ export class HeritageVersionService {
     // PHASE 3: UPDATE DATABASE SAU KHI BLOCKCHAIN SUCCESS
     // =========================================================
 
-    const versionRepo = AppDataSource.getRepository(HeritageVersion);
+    await AppDataSource.transaction(async (manager) => {
+      const versionRepo = manager.getRepository(HeritageVersion);
+      const heritageRepo = manager.getRepository(Heritage);
+      const blockchainRecordRepo = manager.getRepository(BlockchainRecord);
 
-    const heritageRepo = AppDataSource.getRepository(Heritage);
+      // 12. Lưu transaction hash vào heritage_versions
+      savedVersion.blockchainTxHash = blockchainResult.txHash;
+      await versionRepo.save(savedVersion);
 
-    // ---------------------------------------------------------
-    // 12. Lưu transaction hash
-    // ---------------------------------------------------------
+      // 13. Ghi sổ cái vào bảng blockchain_records
+      const record = blockchainRecordRepo.create({
+        heritageId: savedVersion.heritageId,
+        dataHash: savedVersion.dataHash,
+        version: savedVersion.version,
+        verifier: adminId || 'SYSTEM',
+        transactionHash: blockchainResult.txHash,
+        blockNumber: blockchainResult.blockNumber,
+      });
+      await blockchainRecordRepo.save(record);
 
-    savedVersion.blockchainTxHash = blockchainResult.txHash;
-
-    await versionRepo.save(savedVersion);
-
-    // ---------------------------------------------------------
-    // 13. Đổi Heritage -> PUBLISHED
-    // ---------------------------------------------------------
-
-    await heritageRepo.update(
-      savedVersion.heritageId,
-      {
+      // 14. Đổi Heritage -> PUBLISHED
+      await heritageRepo.update(savedVersion.heritageId, {
         status: HeritageStatus.PUBLISHED,
-      }
-    );
+      });
+    });
 
-    // ---------------------------------------------------------
-    // 14. Return version cuối cùng
-    // ---------------------------------------------------------
-
-    return versionRepo.findOneOrFail({
+    // 15. Return version cuối cùng
+    return this.versionRepo.findOneOrFail({
       where: {
         id: savedVersion.id,
       },

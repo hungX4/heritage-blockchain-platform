@@ -54,17 +54,17 @@ export function MediaUploader({ mediaList, onChange }: MediaUploaderProps) {
       <span className="text-xs font-semibold text-stone-300">Hình ảnh / Phương tiện truyền thông đính kèm</span>
 
       {/* Khu vực Drag & Drop */}
-      <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-stone-800 rounded-xl cursor-pointer bg-stone-950/60 hover:bg-stone-900 hover:border-[#A50C1E] transition-all">
+      <label className="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-stone-300 rounded-lg cursor-pointer bg-stone-50/70 hover:bg-red-50/30 hover:border-[#A50C1E] transition-all">
         <div className="flex flex-col items-center justify-center pt-5 pb-6">
           {uploading ? (
-            <Loader2 className="w-8 h-8 text-amber-400 animate-spin" />
+            <Loader2 className="w-7 h-7 text-[#A50C1E] animate-spin" />
           ) : (
             <>
-              <Upload className="w-7 h-7 text-[#A50C1E] mb-2" />
-              <p className="text-xs text-stone-300">
-                <span className="font-bold text-amber-300">Bấm để tải file lên</span> hoặc kéo thả vào đây
+              <Upload className="w-6 h-6 text-[#A50C1E] mb-2" />
+              <p className="text-xs text-stone-700">
+                <span className="font-bold text-[#A50C1E]">Bấm để tải file lên</span> hoặc kéo thả vào đây
               </p>
-              <p className="text-[10px] text-stone-500 mt-1">Hỗ trợ Hình ảnh, Audio, Video (Tối đa 50MB)</p>
+              <p className="text-[11px] text-stone-500 mt-1">Hỗ trợ Hình ảnh, Audio, Video (Tối đa 50MB)</p>
             </>
           )}
         </div>
@@ -77,7 +77,6 @@ export function MediaUploader({ mediaList, onChange }: MediaUploaderProps) {
           onChange={handleFileChange}
         />
       </label>
-
       {/* Danh sách phương tiện đã upload */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
         {mediaList.map((item, idx) => (

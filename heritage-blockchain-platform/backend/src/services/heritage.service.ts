@@ -34,7 +34,9 @@ export class HeritageService {
       .createQueryBuilder('heritage')
       .orderBy('heritage.createdAt', 'DESC')
       .leftJoinAndSelect('heritage.versions', 'versions')
-      .addOrderBy('versions.version', 'DESC');
+      .leftJoinAndSelect('heritage.media', 'media')
+      .addOrderBy('versions.version', 'DESC')
+      .addOrderBy('media.order', 'ASC');
 
     if (filters.creatorId) {
       query.andWhere('heritage.createdBy = :creatorId', { creatorId: filters.creatorId });
@@ -71,9 +73,16 @@ export class HeritageService {
   }
 
   static async getHeritageById(id: string) {
-    return this.heritageRepository.findOneBy({
-      id,
+    const heritage = await this.heritageRepository.findOne({
+      where: { id },
+      relations: ['media'],
     });
+
+    if (heritage?.media) {
+      heritage.media.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    }
+
+    return heritage;
   }
 
   static async createHeritage(heritageData: CreateHeritageDto & { createdBy?: string }) {

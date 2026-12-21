@@ -261,10 +261,17 @@ export class VerificationService {
    * Lấy danh sách nhiệm vụ thẩm định của Chuyên gia
    */
   static async getAssignmentsByExpert(expertId: string) {
-    return this.verificationRepo.find({
+    const assignments = await this.verificationRepo.find({
       where: { expertId },
-      relations: ['heritage'],
+      relations: ['heritage', 'heritage.media'],
       order: { createdAt: 'DESC' },
+    });
+
+    return assignments.map((item) => {
+      if (item.heritage?.media) {
+        item.heritage.media.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      }
+      return item;
     });
   }
 

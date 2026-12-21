@@ -15,10 +15,16 @@ import {
   Calendar,
   Building2,
   BookOpen,
+  Image as ImageIcon,
+  Film,
+  Music,
+  ZoomIn,
+  X,
 } from 'lucide-react';
 import { verificationApi, type Verification } from '../../api/verification.api';
 import { VoteConfirmModal } from './VoteConfirmModal';
 import { SubmitVotePayload, submitVoteSchema } from '../../types/verification.type';
+import type { Heritage, HeritageMediaItem, LocationItem } from '../../types/heritage';
 
 interface MyAssignmentsTabProps {
   assignments: Verification[];
@@ -28,27 +34,7 @@ interface MyAssignmentsTabProps {
 
 type FilterStatusType = 'ALL' | 'PENDING' | 'COMPLETED';
 
-interface HeritageLocation {
-  province?: string;
-  district?: string;
-  ward?: string;
-}
-
-interface HeritageDetail {
-  id?: string;
-  heritageCode?: string;
-  name?: string;
-  description?: string;
-  location?: HeritageLocation[];
-  source?: string;
-  sourceOrganization?: string;
-  sourceDocumentNumber?: string;
-  sourceUrl?: string;
-  recognizedAt?: string;
-  status?: string;
-}
-
-function formatLocation(locations?: HeritageLocation[]): string {
+function formatLocation(locations?: LocationItem[]): string {
   if (!locations || locations.length === 0) return 'Chưa cập nhật';
   return locations
     .map((loc) => [loc.ward, loc.district, loc.province].filter(Boolean).join(', '))
@@ -68,6 +54,7 @@ export function MyAssignmentsTab({ assignments, loading, onRefresh }: MyAssignme
   const [voteNotes, setVoteNotes] = useState<Record<string, string>>({});
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [votedMap, setVotedMap] = useState<Record<string, { status: string; notes: string }>>({});
+  const [previewImage, setPreviewImage] = useState<HeritageMediaItem | null>(null);
 
   const [pendingVote, setPendingVote] = useState<{
     verificationId: string;
@@ -220,7 +207,11 @@ export function MyAssignmentsTab({ assignments, loading, onRefresh }: MyAssignme
         filteredAssignments.map((item) => {
           const isPending = item.status === 'PENDING';
           const isExpanded = !!expandedIds[item.id];
-          const heritage = item.heritage as HeritageDetail | undefined;
+          const heritage = item.heritage as Partial<Heritage> | undefined;
+          const mediaList = heritage?.media ?? [];
+          const images = mediaList.filter((m) => m.type === 'IMAGE');
+          const videos = mediaList.filter((m) => m.type === 'VIDEO');
+          const audios = mediaList.filter((m) => m.type === 'AUDIO');
 
           return (
             <div
@@ -247,6 +238,11 @@ export function MyAssignmentsTab({ assignments, loading, onRefresh }: MyAssignme
                       <span className="inline-flex items-center gap-1">
                         <MapPin size={12} className="text-slate-400" />
                         {formatLocation(heritage.location)}
+                      </span>
+                    )}
+                    {mediaList.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-slate-600 font-medium">
+                        • {mediaList.length} tư liệu đính kèm
                       </span>
                     )}
                   </div>
@@ -297,7 +293,7 @@ export function MyAssignmentsTab({ assignments, loading, onRefresh }: MyAssignme
                     <BookOpen size={15} className="text-[#A50C1E]" />
                     {isExpanded
                       ? 'Ẩn thông tin chi tiết hồ sơ'
-                      : 'Xem chi tiết hồ sơ di sản để làm cơ sở thẩm định'}
+                      : 'Xem chi tiết hồ sơ & tư liệu hình ảnh để thẩm định'}
                   </span>
                   {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                 </button>
@@ -374,6 +370,119 @@ export function MyAssignmentsTab({ assignments, loading, onRefresh }: MyAssignme
                       </div>
                     )}
 
+                    {/* Tư liệu hình ảnh / video / âm thanh */}
+                    <div className="space-y-3 border-b border-stone-200 pb-4">
+                      <span className="block font-bold text-slate-500 uppercase text-[11px]">
+                        Tư liệu hình ảnh & đa phương tiện ({mediaList.length})
+                      </span>
+
+                      {mediaList.length === 0 ? (
+                        <div className="rounded-md border border-dashed border-stone-300 bg-white px-3 py-4 text-center text-slate-400">
+                          Hồ sơ này chưa có hình ảnh, video hoặc tệp âm thanh minh họa.
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          {/* Danh sách hình ảnh */}
+                          {images.length > 0 && (
+                            <div className="space-y-1.5">
+                              <div className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                                <ImageIcon size={13} className="text-[#A50C1E]" />
+                                Hình ảnh ({images.length})
+                              </div>
+                              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                                {images.map((img, idx) => (
+                                  <div
+                                    key={img.url + idx}
+                                    className="group relative overflow-hidden rounded-lg border border-stone-200 bg-white"
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => setPreviewImage(img)}
+                                      className="relative block aspect-4/3 w-full overflow-hidden bg-stone-100 cursor-pointer"
+                                    >
+                                      <img
+                                        src={img.thumbnailUrl || img.url}
+                                        alt={img.caption || img.fileName || `Ảnh di sản ${idx + 1}`}
+                                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                                        loading="lazy"
+                                      />
+                                      <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all group-hover:bg-black/35 group-hover:opacity-100">
+                                        <span className="inline-flex items-center gap-1 rounded-md bg-white/95 px-2 py-1 text-[11px] font-bold text-slate-900">
+                                          <ZoomIn size={12} /> Phóng to
+                                        </span>
+                                      </span>
+                                    </button>
+                                    {(img.caption || img.fileName) && (
+                                      <p
+                                        className="truncate px-2 py-1.5 text-[11px] text-slate-600"
+                                        title={img.caption || img.fileName}
+                                      >
+                                        {img.caption || img.fileName}
+                                      </p>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Danh sách video */}
+                          {videos.length > 0 && (
+                            <div className="space-y-1.5">
+                              <div className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                                <Film size={13} className="text-[#A50C1E]" />
+                                Video tư liệu ({videos.length})
+                              </div>
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                {videos.map((vid, idx) => (
+                                  <div
+                                    key={vid.url + idx}
+                                    className="overflow-hidden rounded-lg border border-stone-200 bg-white p-2 space-y-1.5"
+                                  >
+                                    <video
+                                      controls
+                                      preload="metadata"
+                                      poster={vid.thumbnailUrl}
+                                      src={vid.url}
+                                      className="aspect-video w-full rounded bg-black"
+                                    />
+                                    {(vid.caption || vid.fileName) && (
+                                      <p className="text-[11px] text-slate-600">
+                                        {vid.caption || vid.fileName}
+                                      </p>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Danh sách âm thanh */}
+                          {audios.length > 0 && (
+                            <div className="space-y-1.5">
+                              <div className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                                <Music size={13} className="text-[#A50C1E]" />
+                                Bản thu âm / Làn điệu ({audios.length})
+                              </div>
+                              <div className="space-y-2">
+                                {audios.map((aud, idx) => (
+                                  <div
+                                    key={aud.url + idx}
+                                    className="rounded-lg border border-stone-200 bg-white p-2.5 space-y-1.5"
+                                  >
+                                    <p className="font-medium text-slate-800">
+                                      {aud.caption || aud.fileName || `Bản thu âm #${idx + 1}`}
+                                    </p>
+                                    <audio controls preload="metadata" src={aud.url} className="h-9 w-full" />
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
                     {/* Nội dung mô tả di sản */}
                     <div>
                       <span className="block font-bold text-slate-500 uppercase text-[11px] mb-1.5">
@@ -442,6 +551,50 @@ export function MyAssignmentsTab({ assignments, loading, onRefresh }: MyAssignme
             </div>
           );
         })
+      )}
+
+      {/* Lightbox xem ảnh phóng to */}
+      {previewImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          onClick={() => setPreviewImage(null)}
+        >
+          <div
+            className="relative max-h-[90vh] max-w-4xl overflow-hidden rounded-xl bg-neutral-950 border border-neutral-800 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-neutral-800 px-4 py-2.5 text-xs text-neutral-200">
+              <span className="truncate font-medium">
+                {previewImage.caption || previewImage.fileName || 'Xem chi tiết hình ảnh'}
+              </span>
+              <div className="flex items-center gap-3 shrink-0">
+                <a
+                  href={previewImage.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-amber-400 hover:underline font-semibold"
+                >
+                  Mở ảnh gốc <ExternalLink size={13} />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewImage(null)}
+                  className="rounded p-1 text-neutral-400 hover:bg-neutral-800 hover:text-white cursor-pointer"
+                  aria-label="Đóng"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="flex items-center justify-center bg-black p-2">
+              <img
+                src={previewImage.url}
+                alt={previewImage.caption || 'Ảnh di sản'}
+                className="max-h-[78vh] w-auto object-contain"
+              />
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal Popup xác nhận */}

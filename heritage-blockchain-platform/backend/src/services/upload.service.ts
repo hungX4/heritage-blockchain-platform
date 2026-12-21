@@ -47,19 +47,27 @@ export class UploadService {
           // 🟢 Phân loại sinh Thumbnail chính xác theo MimeType
           if (file.mimetype.startsWith('image/')) {
             thumbnailUrl = cloudinary.url(result.public_id, {
-              width: 300,
-              height: 300,
-              crop: 'fill',
-              format: 'jpg',
+              width: 800,
+              height: 800,
+              crop: 'lfill',       // Không phóng to ảnh gốc nhỏ hơn 800px
+              gravity: 'auto',     // Tự căn vào chủ thể chính thay vì luôn cắt giữa
+              quality: 'auto',     // Tự tối ưu độ nét/dung lượng
+              fetch_format: 'auto' // Tự xuất WebP/AVIF cho trình duyệt nhẹ hơn
             });
           } else if (file.mimetype.startsWith('video/')) {
             thumbnailUrl = cloudinary.url(result.public_id, {
               resource_type: 'video',
-              format: 'jpg',
-              transformation: [{ width: 300, height: 300, crop: 'pad' }],
+              format: 'jpg',       // Giữ bắt buộc 'jpg' để lấy 1 frame ảnh tĩnh từ video
+              transformation: [
+                {
+                  width: 800,
+                  height: 800,
+                  crop: 'pad',     // Đổi sang 'lfill' + gravity: 'auto' nếu không muốn viền đen
+                  quality: 'auto',
+                },
+              ],
             });
           } else if (file.mimetype.startsWith('audio/')) {
-            // Audio không có frame hình -> để undefined để FE tự render Audio Player / Icon sóng âm
             thumbnailUrl = undefined;
           }
 

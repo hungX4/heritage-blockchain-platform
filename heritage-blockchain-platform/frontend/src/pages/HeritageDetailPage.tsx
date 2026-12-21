@@ -187,10 +187,7 @@ export function HeritageDetailPage() {
   const currentMedia = mediaList[activeMediaIndex] || null;
 
   return (
-    <div className="relative min-h-screen bg-[#fbfbf9] text-slate-800 pt-28 pb-16 px-4 sm:px-6 lg:px-8 font-sans">
-
-      {/* ===== KHỐI ĐỎ PHỦ KÍN CHIỀU NGANG MÀN HÌNH, PHÍA SAU NAVBAR ===== */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[88px] w-[870px] left-1/2 -translate-x-1/2 bg-[#A50C1E]" />
+    <div className="relative min-h-screen bg-[#fbfbf9] text-slate-800 pt-8 pb-16 px-4 sm:px-6 lg:px-8 font-sans">
 
       <div className="relative z-10 max-w-4xl mx-auto space-y-5">
 

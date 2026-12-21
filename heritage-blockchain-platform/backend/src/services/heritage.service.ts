@@ -143,36 +143,78 @@ export class HeritageService {
   }
 
   static async updateHeritage(id: string, heritageData: CreateHeritageDto) {
-    const heritage =
-      await this.heritageRepository.findOneBy({ id });
+    return AppDataSource.transaction(async (transactionalEntityManager) => {
+      const heritage = await transactionalEntityManager.findOneBy(Heritage, { id });
 
-    if (!heritage) {
-      throw new Error('Heritage not found');
-    }
+      if (!heritage) {
+        throw new Error('HERITAGE_NOT_FOUND');
+      }
 
-    if (heritageData.heritageCode && heritageData.heritageCode.trim() !== heritage.heritageCode) {
-      const duplicate = await this.heritageRepository.findOneBy({
-        heritageCode: heritageData.heritageCode.trim()
+      if (
+        heritageData.heritageCode &&
+        heritageData.heritageCode.trim() !== heritage.heritageCode
+      ) {
+        const duplicate = await transactionalEntityManager.findOneBy(Heritage, {
+          heritageCode: heritageData.heritageCode.trim(),
+        });
+
+        if (duplicate) {
+          throw new Error('HERITAGE_CODE_EXISTS');
+        }
+      }
+
+      heritage.heritageCode = heritageData.heritageCode?.trim() ?? heritage.heritageCode;
+      heritage.name = heritageData.name?.trim() ?? heritage.name;
+      heritage.description = heritageData.description?.trim() ?? heritage.description;
+      heritage.fieldId = heritageData.category?.trim() ?? heritage.fieldId;
+      heritage.location = heritageData.location ?? heritage.location;
+      heritage.source = heritageData.source?.trim() ?? heritage.source;
+      heritage.sourceOrganization = heritageData.sourceOrganization?.trim() ?? heritage.sourceOrganization;
+      heritage.sourceDocumentNumber = heritageData.sourceDocumentNumber?.trim() ?? heritage.sourceDocumentNumber;
+      heritage.sourceUrl = heritageData.sourceUrl?.trim() ?? heritage.sourceUrl;
+      heritage.sourceDocumentCid = heritageData.sourceDocumentCid?.trim() ?? heritage.sourceDocumentCid;
+      heritage.recognizedAt = heritageData.recognizedAt ? new Date(heritageData.recognizedAt) : heritage.recognizedAt;
+
+      const savedHeritage = await transactionalEntityManager.save(Heritage, heritage);
+
+      // Cập nhật danh sách media nếu client gửi trường media (dạng mảng)
+      if (Array.isArray(heritageData.media)) {
+        await transactionalEntityManager.delete(HeritageMedia, {
+          heritageId: savedHeritage.id,
+        });
+
+        if (heritageData.media.length > 0) {
+          const mediaEntities = heritageData.media.map((item, index) =>
+            transactionalEntityManager.create(HeritageMedia, {
+              heritageId: savedHeritage.id,
+              type: item.type,
+              url: item.url,
+              cid: item.cid || '',
+              caption: item.caption,
+              order: item.order ?? index,
+              fileName: item.fileName,
+              mimeType: item.mimeType,
+              fileSize: item.fileSize,
+              thumbnailUrl: item.thumbnailUrl,
+            })
+          );
+
+          await transactionalEntityManager.save(HeritageMedia, mediaEntities);
+        }
+      }
+
+      // Trả về Heritage hoàn chỉnh kèm danh sách media đã sắp xếp theo order
+      const updatedHeritage = await transactionalEntityManager.findOne(Heritage, {
+        where: { id: savedHeritage.id },
+        relations: ['media'],
       });
 
-      if (duplicate) {
-        throw new Error('HERITAGE_CODE_EXISTS');
+      if (updatedHeritage?.media) {
+        updatedHeritage.media.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
       }
-    }
 
-    heritage.heritageCode = heritageData.heritageCode?.trim() ?? heritage.heritageCode;
-    heritage.name = heritageData.name?.trim() ?? heritage.name;
-    heritage.description = heritageData.description?.trim() ?? heritage.description;
-    heritage.fieldId = heritageData.category?.trim() ?? heritage.fieldId;
-    heritage.location = heritageData.location ?? heritage.location;
-    heritage.source = heritageData.source?.trim() ?? heritage.source;
-    heritage.sourceOrganization = heritageData.sourceOrganization?.trim() ?? heritage.sourceOrganization;
-    heritage.sourceDocumentNumber = heritageData.sourceDocumentNumber?.trim() ?? heritage.sourceDocumentNumber;
-    heritage.sourceUrl = heritageData.sourceUrl?.trim() ?? heritage.sourceUrl;
-    heritage.sourceDocumentCid = heritageData.sourceDocumentCid?.trim() ?? heritage.sourceDocumentCid;
-    heritage.recognizedAt = heritageData.recognizedAt ? new Date(heritageData.recognizedAt) : heritage.recognizedAt;
-
-    return this.heritageRepository.save(heritage);
+      return updatedHeritage;
+    });
   }
 
   static async submitHeritage(id: string) {
